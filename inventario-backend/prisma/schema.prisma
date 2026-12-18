@@ -1,0 +1,309 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ENCARGADO
+  DOCENTE
+}
+
+enum ItemType {
+  SIMPLE
+  KIT
+}
+
+enum KitStatus {
+  COMPLETE
+  INCOMPLETE
+  REPAIR
+}
+
+enum MovementType {
+  INGRESO
+  SALIDA
+  CONSUMO
+  DANO
+  PERDIDA
+  AJUSTE
+}
+
+enum SessionStatus {
+  OPEN
+  CLOSED
+}
+
+enum LoanStatus {
+  ACTIVE
+  RETURNED
+}
+
+model Organization {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  createdAt DateTime @default(now())
+
+  users     User[]
+  items     Item[]
+  kitUnits  KitUnit[]
+  movements StockMovement[]
+  schools   School[]
+  students  Student[]
+  sessions  Session[]
+  auditLogs AuditLog[]
+  loans     KitLoan[]
+}
+
+model User {
+  id             Int      @id @default(autoincrement())
+  organizationId Int
+  name           String
+  email          String   @unique
+  passwordHash   String
+  role           Role     @default(DOCENTE)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id])
+  movements    StockMovement[]
+  sessions     Session[]
+  auditLogs    AuditLog[]
+  createdLoans KitLoan[]       @relation("LoanCreatedBy")
+}
+
+model Item {
+  id             Int      @id @default(autoincrement())
+  organizationId Int
+  name           String
+  sku            String?
+  type           ItemType @default(SIMPLE)
+  stock          Int      @default(0)
+  minStock       Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  organization  Organization    @relation(fields: [organizationId], references: [id])
+  components    KitComponent[]  @relation("KitItem")
+  usedInKits    KitComponent[]  @relation("PieceItem")
+  kitUnits      KitUnit[]
+  kitUnitStocks KitUnitStock[]
+  movements     StockMovement[]
+  usages        SessionUsage[]
+
+  @@unique([organizationId, name])
+}
+
+model KitComponent {
+  id       Int @id @default(autoincrement())
+  kitId    Int
+  pieceId  Int
+  quantity Int
+
+  kit   Item @relation("KitItem", fields: [kitId], references: [id])
+  piece Item @relation("PieceItem", fields: [pieceId], references: [id])
+
+  @@unique([kitId, pieceId])
+}
+
+model KitUnit {
+  id             Int       @id @default(autoincrement())
+  organizationId Int
+  kitId          Int
+  code           String
+  status         KitStatus @default(COMPLETE)
+  createdAt      DateTime  @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id])
+  kit          Item            @relation(fields: [kitId], references: [id])
+  stocks       KitUnitStock[]
+  movements    StockMovement[]
+  usages       SessionUsage[]
+  loans        KitLoan[]
+
+  @@unique([organizationId, code])
+}
+
+model KitUnitStock {
+  id        Int @id @default(autoincrement())
+  kitUnitId Int
+  pieceId   Int
+  expected  Int
+  current   Int
+
+  kitUnit KitUnit @relation(fields: [kitUnitId], references: [id])
+  piece   Item    @relation(fields: [pieceId], references: [id])
+
+  @@unique([kitUnitId, pieceId])
+}
+
+model StockMovement {
+  id             Int          @id @default(autoincrement())
+  organizationId Int
+  itemId         Int
+  kitUnitId      Int?
+  sessionId      Int?
+  userId         Int?
+  type           MovementType
+  quantity       Int
+  reason         String?
+  createdAt      DateTime     @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  item         Item         @relation(fields: [itemId], references: [id])
+  kitUnit      KitUnit?     @relation(fields: [kitUnitId], references: [id])
+  session      Session?     @relation(fields: [sessionId], references: [id])
+  user         User?        @relation(fields: [userId], references: [id])
+}
+
+model School {
+  id             Int      @id @default(autoincrement())
+  organizationId Int
+  name           String
+  codModular     String?
+  level          String?
+  district       String?
+  department     String?
+  ugel           String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  sessions     Session[]
+  loans        KitLoan[]
+}
+
+model CatalogSchool {
+  id         Int     @id @default(autoincrement())
+  codModular String
+  anexo      String  @default("0")
+  name       String
+  level      String?
+  management String?
+  department String?
+  province   String?
+  district   String?
+  ugel       String?
+  address    String?
+  lat        Float?
+  lng        Float?
+
+  @@unique([codModular, anexo])
+}
+
+model Student {
+  id             Int    @id @default(autoincrement())
+  organizationId Int
+  fullName       String
+
+  organization Organization  @relation(fields: [organizationId], references: [id])
+  memberships  GroupMember[]
+}
+
+model Session {
+  id             Int           @id @default(autoincrement())
+  organizationId Int
+  schoolId       Int
+  createdById    Int
+  date           DateTime
+  status         SessionStatus @default(OPEN)
+  createdAt      DateTime      @default(now())
+
+  organization Organization    @relation(fields: [organizationId], references: [id])
+  school       School          @relation(fields: [schoolId], references: [id])
+  createdBy    User            @relation(fields: [createdById], references: [id])
+  groups       Group[]
+  usages       SessionUsage[]
+  movements    StockMovement[]
+  reports      DailyReport[]
+}
+
+model Group {
+  id        Int     @id @default(autoincrement())
+  sessionId Int
+  name      String
+  level     String? // Inicial / Primaria / Secundaria
+  grade     String? // 1° ... 6°
+
+  session Session        @relation(fields: [sessionId], references: [id])
+  members GroupMember[]
+  usages  SessionUsage[]
+}
+
+model GroupMember {
+  id        Int @id @default(autoincrement())
+  groupId   Int
+  studentId Int
+
+  group   Group   @relation(fields: [groupId], references: [id])
+  student Student @relation(fields: [studentId], references: [id])
+
+  @@unique([groupId, studentId])
+}
+
+model SessionUsage {
+  id        Int     @id @default(autoincrement())
+  sessionId Int
+  groupId   Int
+  itemId    Int
+  kitUnitId Int?
+  notes     String?
+
+  session Session  @relation(fields: [sessionId], references: [id])
+  group   Group    @relation(fields: [groupId], references: [id])
+  item    Item     @relation(fields: [itemId], references: [id])
+  kitUnit KitUnit? @relation(fields: [kitUnitId], references: [id])
+}
+
+model DailyReport {
+  id        Int      @id @default(autoincrement())
+  sessionId Int
+  filePath  String?
+  createdAt DateTime @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id])
+}
+
+model AuditLog {
+  id             Int      @id @default(autoincrement())
+  organizationId Int
+  userId         Int?
+  action         String
+  entity         String
+  entityId       Int?
+  data           Json?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  user         User?        @relation(fields: [userId], references: [id])
+}
+
+model KitLoan {
+  id             Int        @id @default(autoincrement())
+  organizationId Int
+  kitUnitId      Int
+  schoolId       Int?
+  createdById    Int?
+  teacherName    String
+  teacherPhone   String?
+  origin         String?
+  loanDate       DateTime
+  dueDate        DateTime
+  status         LoanStatus @default(ACTIVE)
+  returnedAt     DateTime?
+  notes          String?
+  returnNotes    String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  kitUnit      KitUnit      @relation(fields: [kitUnitId], references: [id])
+  school       School?      @relation(fields: [schoolId], references: [id])
+  createdBy    User?        @relation("LoanCreatedBy", fields: [createdById], references: [id])
+
+  @@index([organizationId, status])
+  @@index([kitUnitId])
+  @@index([schoolId])
+}
