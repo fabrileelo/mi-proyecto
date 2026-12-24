@@ -37,10 +37,15 @@ async function request(path, opts = {}, retry = true) {
 }
 
 export async function api(path, method = "GET", body) {
-  const res = await request(path, {
-    method,
-    ...(body !== undefined && { body: JSON.stringify(body) }),
-  });
+  let res;
+  try {
+    res = await request(path, {
+      method,
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    });
+  } catch (e) {
+    throw new Error("No se pudo conectar con el servidor. Revisa VITE_API_URL.");
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || "Error en el servidor");
