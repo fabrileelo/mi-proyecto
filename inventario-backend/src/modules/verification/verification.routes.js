@@ -8,5 +8,6 @@ router.get("/sessions", c.sessions);
 router.get("/units/:id/expected", c.expected);
 router.post("/analyze", c.analyze);
 router.post("/apply", c.apply);
+router.post("/confirm", c.confirm);
 
 module.exports = router;

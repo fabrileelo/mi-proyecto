@@ -44,3 +44,15 @@ exports.apply = async (req, res, next) => {
     res.json(await service.applyVerification(org(req), req.user.id, kitUnitId, adjustments, note));
   } catch (e) { next(e); }
 };
+
+const confirmSchema = z.object({
+  kitUnitId: z.number().int(),
+  note: z.string().max(300).optional(),
+});
+
+exports.confirm = async (req, res, next) => {
+  try {
+    const { kitUnitId, note } = confirmSchema.parse(req.body);
+    res.json(await service.confirmComplete(org(req), req.user.id, kitUnitId, note));
+  } catch (e) { next(e); }
+};

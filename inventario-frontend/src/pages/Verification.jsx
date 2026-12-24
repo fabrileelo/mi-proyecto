@@ -49,6 +49,7 @@ export default function Verification() {
   const [adjustments, setAdjustments] = useState({});
   const [applying, setApplying] = useState(false);
   const [applyMsg, setApplyMsg] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const imgRef = useRef(null);
   const [imgSize, setImgSize] = useState({ w: 0, h: 0, nw: 0, nh: 0 });
   const [visionHealth, setVisionHealth] = useState(null);
@@ -203,6 +204,26 @@ export default function Verification() {
       setApplyMsg(err.message);
     } finally {
       setApplying(false);
+    }
+  }
+
+  async function confirmComplete() {
+    const targetUnitId = result?.unit?.id ? Number(result.unit.id) : Number(kitUnitId);
+    if (!targetUnitId) return setApplyMsg("No se identificó la unidad del kit para actualizar.");
+    setConfirming(true);
+    setApplyMsg("");
+    try {
+      await api("/verification/confirm", "POST", {
+        kitUnitId: targetUnitId,
+        note: `Verificación por foto: kit completo (${result?.summary?.totalDetected || 0}/${result?.summary?.totalExpected || 0})`,
+      });
+      setApplyMsg("Kit confirmado como completo. El stock fue devuelto/ajustado al estado esperado.");
+      const updated = await api(`/verification/units/${targetUnitId}/expected`);
+      setExpected(updated);
+    } catch (err) {
+      setApplyMsg(err.message);
+    } finally {
+      setConfirming(false);
     }
   }
 
@@ -555,32 +576,66 @@ export default function Verification() {
 
       {result && (
         <div className={`card ${result.summary?.complete ? "okcard" : "warncard"}`}>
-          <h2 style={{ marginTop: 0 }}>
-            4. Resultado: {result.summary?.complete ? "✅ Kit completo" : `⚠️ Faltan ${missingTotal} ${missingTotal === 1 ? "pieza" : "piezas"}`}
-          </h2>
+          <h2 style={{ marginTop: 0 }}>4. Resultado final</h2>
+          <p style={{ fontSize: 18, marginBottom: 6 }}>
+            <b>Total esperado:</b> {result.summary?.totalExpected} piezas ·{" "}
+            <b>Total detectado en la foto:</b> {result.summary?.totalDetected} piezas
+          </p>
           <p>
-            <b>Detectadas:</b> {result.summary?.totalDetected} ·{" "}
-            <b>Esperadas:</b> {result.summary?.totalExpected}
-            {result.summary?.extraTotal > 0 && <> · <b>Sobrantes:</b> {result.summary.extraTotal}</>}
+            {result.summary?.complete ? (
+              <b className="okmsg" style={{ display: "inline-block" }}>
+                ✅ Coincide ({result.summary?.totalDetected}/{result.summary?.totalExpected}). El kit está completo.
+              </b>
+            ) : (
+              <b className="error" style={{ display: "inline-block" }}>
+                ⚠️ No coincide: faltan {missingTotal} {missingTotal === 1 ? "pieza" : "piezas"} ({result.summary?.totalDetected} detectadas de {result.summary?.totalExpected} esperadas).
+              </b>
+            )}
           </p>
           {result.session && <p className="hint">Sesión #{result.session.id} · {result.session.school?.name}</p>}
           {result.unit && <p className="hint">Kit: <b>{result.unit.kit?.name}</b> {result.unit.code ? `(${result.unit.code})` : ""}</p>}
 
           {stockRows.length > 0 && (
             <table style={{ marginTop: 10 }}>
-              <thead><tr><th>Pieza</th><th>Esperado</th><th>Tiene ahora</th><th>Detectado</th></tr></thead>
+              <thead>
+                <tr>
+                  <th>Pieza</th>
+                  <th>Esperado</th>
+                  <th>Tiene ahora</th>
+                  {result.mode === "by-class" && <th>Detectado</th>}
+                </tr>
+              </thead>
               <tbody>
                 {stockRows.map((s) => {
                   const comp = (result.comparisons || []).find((c) => c.pieceId === s.pieceId);
                   return (
-                    <tr key={s.pieceId}>
-                      <td>{s.name}</td><td>{s.expected}</td><td>{s.current}</td>
-                      <td>{comp ? comp.detected : "—"}</td>
+                    <tr key={s.pieceId} className={s.current < s.expected ? "warn" : ""}>
+                      <td>{s.name}</td>
+                      <td>{s.expected}</td>
+                      <td>{s.current}</td>
+                      {result.mode === "by-class" && <td>{comp ? comp.detected : "—"}</td>}
                     </tr>
                   );
                 })}
+                <tr>
+                  <td><b>Total</b></td>
+                  <td><b>{result.summary?.totalExpected}</b></td>
+                  <td><b>{stockRows.reduce((a, s) => a + s.current, 0)}</b></td>
+                  {result.mode === "by-class" && <td><b>{result.summary?.totalDetected}</b></td>}
+                </tr>
               </tbody>
             </table>
+          )}
+
+          {result.summary?.complete && targetUnitId && !applyMsg && (
+            <div style={{ marginTop: 14 }}>
+              <button type="button" disabled={confirming} onClick={confirmComplete}>
+                {confirming ? "Actualizando..." : "Confirmar kit completo y devolver al stock"}
+              </button>
+              <p className="hint" style={{ marginTop: 8 }}>
+                Esto marcará el kit como completo y dejará su stock en la cantidad esperada.
+              </p>
+            </div>
           )}
 
           {missingTotal > 0 && targetUnitId && !applyMsg && (
@@ -590,8 +645,7 @@ export default function Verification() {
               ) : (
                 <div style={{ marginTop: 8 }}>
                   <p className="hint">
-                    El modelo <code>best.pt</code> cuenta el total de piezas, pero no distingue el tipo. Marca cuántas
-                    unidades de cada pieza faltan para descontarlas del kit:
+                    El modelo cuenta el total de piezas, pero no distingue el tipo. Marca cuántas unidades de cada pieza faltan para descontarlas del kit:
                   </p>
                   <table>
                     <thead><tr><th>Pieza</th><th>Debe tener</th><th>Tiene ahora</th><th>Faltan</th></tr></thead>
@@ -617,7 +671,7 @@ export default function Verification() {
                   </table>
                   <div className="row" style={{ marginTop: 10 }}>
                     <button type="button" disabled={applying} onClick={applyMissing}>
-                      {applying ? "Actualizando..." : "Actualizar kit"}
+                      {applying ? "Actualizando..." : "Actualizar kit con faltantes"}
                     </button>
                     <button type="button" className="ghost" onClick={() => setAdjustOpen(false)}>Cancelar</button>
                     <span className="hint">Total marcado: {Object.values(adjustments).reduce((a, b) => a + Number(b || 0), 0)}</span>
@@ -626,11 +680,12 @@ export default function Verification() {
               )}
             </div>
           )}
-          {applyMsg && <p className={applyMsg.startsWith("Kit actualizado") ? "okmsg" : "error"}>{applyMsg}</p>}
+
+          {applyMsg && <p className={applyMsg.startsWith("Kit actualizado") || applyMsg.startsWith("Kit confirmado") ? "okmsg" : "error"}>{applyMsg}</p>}
 
           {result.detected?.length > 0 && (
             <p className="hint" style={{ marginTop: 10 }}>
-              Detectados: {result.detected.map((d) => `${d.name} × ${d.count}`).join(", ")}
+              Detecciones: {result.detected.map((d) => `${d.name} × ${d.count}`).join(", ")}
             </p>
           )}
           {result.unit?.id && (

@@ -400,10 +400,52 @@ async function applyVerification(orgId, userId, kitUnitId, adjustments, note) {
   return { ok: true, unit, applied: adjustments };
 }
 
+async function confirmComplete(orgId, userId, kitUnitId, note) {
+  const unit = await prisma.kitUnit.findFirst({
+    where: { id: kitUnitId, kit: { orgId } },
+    include: { stocks: { include: { piece: true } }, kit: true },
+  });
+  if (!unit) throw Object.assign(new Error("Unidad de kit no encontrada"), { status: 404 });
+
+  const activeLoan = await prisma.kitLoan.findFirst({ where: { kitUnitId, status: "ACTIVE" } });
+  if (activeLoan) throw Object.assign(new Error("Este kit está prestado. Regístralo como devuelto antes de modificar sus piezas"), { status: 400 });
+
+  const totalExpected = unit.stocks.reduce((a, s) => a + s.expected, 0);
+  if (totalExpected <= 0) throw Object.assign(new Error("Este kit no tiene piezas configuradas"), { status: 400 });
+
+  const reason = note || "Verificación por foto: kit completo, devuelto al stock";
+  await prisma.$transaction(async (tx) => {
+    for (const s of unit.stocks) {
+      const diff = s.expected - s.current;
+      if (diff !== 0) {
+        await tx.kitUnitStock.update({
+          where: { kitUnitId_pieceId: { kitUnitId, pieceId: s.pieceId } },
+          data: { current: s.expected },
+        });
+        await tx.stockMovement.create({
+          data: {
+            kitUnitId,
+            pieceId: s.pieceId,
+            userId,
+            type: "AJUSTE",
+            quantity: diff,
+            reason,
+          },
+        });
+      }
+    }
+    await tx.kitUnit.update({ where: { id: kitUnitId }, data: { status: "COMPLETE" } });
+  });
+
+  const updated = await expectedForUnit(orgId, kitUnitId);
+  return { ok: true, unit: updated };
+}
+
 module.exports = {
   health,
   sessionsForVerification,
   expectedForUnit,
   analyze,
   applyVerification,
+  confirmComplete,
 };
