@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "nodemon src/app.js",
     "start": "node src/app.js",
-    "seed": "node prisma/seed.js"
+    "seed": "node prisma/seed.js",
+    "seed:users": "node prisma/seed-usuarios.js",
+    "seed:catalogo": "node prisma/seed-catalogo.js",
+    "seed:sesiones": "node prisma/seed-sesiones.js",
+    "seed:prestamos": "node prisma/seed-prestamos.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"
@@ -29,5 +33,11 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "bcrypt@6.0.0": true,
+    "prisma@6.19.3": true
   }
 }

@@ -236,7 +236,7 @@ export default function Dashboard() {
             icon="🧰"
             data={kitsData}
             centerLabel="kits"
-            highlight={{ value: kitCompleteRate, label: "completos", color: "#16a34a" }}
+            highlight={{ value: kitCompleteRate, label: "completos", color: "#00f55a" }}
             note={`${countLabel(attentionUnits, "requiere", "requieren")} atención · ${kitAvailabilityRate}% disponibles`}
             to="/items"
             linkLabel="Ver inventario"

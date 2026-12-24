@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+﻿import { useEffect, useRef } from "react";
 import { Link, NavLink } from "react-router-dom";
 
 const ROLES = { ADMIN: "Administrador", ENCARGADO: "Encargado", DOCENTE: "Docente" };
@@ -13,9 +13,10 @@ export default function SideNav({ open, setOpen, admin, role, name }) {
       title: "Principal",
       items: [
         admin && { to: "/dashboard", icon: "📊", label: "Estadísticas" },
-        { to: "/hoy", icon: "📝", label: "Registro del día" },
+        { to: "/hoy", icon: "📋", label: "Registro del día" },
         admin && { to: "/sessions", icon: "🗂️", label: "Historial" },
         { to: "/items", icon: "📦", label: "Inventario" },
+        (admin || role === "ENCARGADO") && { to: "/verification", icon: "📷", label: "Verificación" },
         !admin && { to: "/reports", icon: "📄", label: "Informes" },
       ].filter(Boolean),
     },
@@ -24,7 +25,7 @@ export default function SideNav({ open, setOpen, admin, role, name }) {
       items: [
         admin && { to: "/loans", icon: "🤝", label: "Préstamos" },
         role !== "DOCENTE" && { to: "/schools", icon: "🏫", label: "Colegios" },
-        admin && { to: "/users", icon: "👥", label: "Usuarios" },
+        admin && { to: "/users", icon: "👤", label: "Usuarios" },
       ].filter(Boolean),
     },
   ].filter((section) => section.items.length > 0);
@@ -103,7 +104,7 @@ export default function SideNav({ open, setOpen, admin, role, name }) {
         aria-controls="main-navigation"
         title={open ? "Cerrar menú" : "Abrir menú"}
       >
-        <span aria-hidden="true">{open ? "×" : "☰"}</span>
+        <span aria-hidden="true">{open ? "◀" : "▶"}</span>
       </button>
 
       <div

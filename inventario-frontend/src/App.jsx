@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+﻿import { Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
 import Layout from "./components/Layout.jsx";
 import Login from "./pages/Login.jsx";
@@ -13,6 +13,7 @@ import Sessions from "./pages/Sessions.jsx";
 import SessionDetail from "./pages/SessionDetail.jsx";
 import Reports from "./pages/Reports.jsx";
 import Users from "./pages/Users.jsx";
+import Verification from "./pages/Verification.jsx";
 
 function Protected({ children }) {
   const { user } = useAuth();
@@ -27,6 +28,11 @@ function AdminOnly({ children }) {
 function StaffOnly({ children }) {
   const { user } = useAuth();
   return user.role !== "ADMIN" ? children : <Navigate to="/dashboard" replace />;
+}
+
+function ManageOnly({ children }) {
+  const { user } = useAuth();
+  return ["ADMIN", "ENCARGADO"].includes(user.role) ? children : <Navigate to="/" replace />;
 }
 
 // Cada rol entra a su vista: el admin a las estadísticas, el resto al registro del día
@@ -51,6 +57,7 @@ export default function App() {
         <Route path="/kits/:id" element={<KitDetail />} />
         <Route path="/units/:id" element={<UnitDetail />} />
         <Route path="/schools" element={<Schools />} />
+        <Route path="/verification" element={<ManageOnly><Verification /></ManageOnly>} />
         <Route path="/reports" element={<StaffOnly><Reports /></StaffOnly>} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

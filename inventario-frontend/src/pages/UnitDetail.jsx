@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useLoad } from "../hooks.js";
@@ -94,6 +94,9 @@ export default function UnitDetail() {
       <p><Link to={`/kits/${unit.kitId}`}>← {unit.kit.name}</Link></p>
       <h1>{unit.kit.name} · {unit.code}</h1>
       <p>Estado: <span className={`badge ${unit.status === "COMPLETE" ? "green" : unit.status === "REPAIR" ? "gray" : "red"}`}>{STATUS[unit.status]}</span></p>
+      {(user.role === "ADMIN" || user.role === "ENCARGADO") && (
+        <p><Link className="btn" to={`/verification?unitId=${unit.id}`}>📷 Verificar piezas por foto</Link></p>
+      )}
 
       {activeLoan && (
         <section className="card loan-card">
@@ -132,7 +135,7 @@ export default function UnitDetail() {
       {activeLoan && (
         <p className="hint">
           Las piezas no se pueden consumir ni reponer mientras el kit esté prestado.
-          Registra primero la devolución en {user.role === "ADMIN" ? <Link to="/loans">Préstamos</Link> : "Préstamos"}.
+          Registra primero la devolución en <Link to="/loans">Préstamos</Link>.
         </p>
       )}
 
@@ -231,7 +234,7 @@ export default function UnitDetail() {
         <h2>Préstamos de esta unidad</h2>
         <p className="hint">
           Aquí aparecen los últimos préstamos del kit. Las devoluciones se registran desde{" "}
-          {user.role === "ADMIN" ? <Link to="/loans">Préstamos</Link> : "Préstamos"}.
+          <Link to="/loans">Préstamos</Link>.
         </p>
         <table>
           <thead>

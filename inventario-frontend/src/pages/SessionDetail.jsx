@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../auth.jsx";
@@ -72,13 +72,11 @@ export default function SessionDetail() {
   const { data: items } = useLoad(() => api("/items"), []);
   const [msg, setMsg] = useState("");
 
-  // formulario de grupo
   const [gName, setGName] = useState("");
   const [gStudents, setGStudents] = useState("");
   const [gLevel, setGLevel] = useState("");
   const [gGrade, setGGrade] = useState("");
 
-  // formulario de uso
   const [u, setU] = useState({ groupId: "", itemId: "", kitUnitId: "", notes: "" });
   const [units, setUnits] = useState([]);
 
@@ -112,6 +110,10 @@ export default function SessionDetail() {
   async function addUsage(e) {
     e.preventDefault();
     setMsg("");
+    const item = kits.find((i) => String(i.id) === String(u.itemId));
+    if (item?.type === "KIT" && !u.kitUnitId) {
+      return setMsg("Elige la unidad física del kit (ej. LUDIO-001) para poder verificar sus piezas después.");
+    }
     try {
       await api(`/sessions/${id}/usages`, "POST", {
         groupId: Number(u.groupId),
@@ -146,6 +148,9 @@ export default function SessionDetail() {
       <div className="row">
         <span className={`badge ${open ? "green" : "gray"}`}>{open ? "Abierta" : "Cerrada"}</span>
         {!isAdmin && <Link className="btn" to={`/reports?schoolId=${s.schoolId}&date=${date}`}>Ver informe PDF</Link>}
+        {(isAdmin || user?.role === "ENCARGADO") && (
+          <Link className="btn" to={`/verification?sessionId=${s.id}`}>📷 Verificar piezas por foto</Link>
+        )}
         {canEdit && <button className="danger" onClick={close}>Cerrar sesión</button>}
       </div>
       {isAdmin && <p className="hint">Vista de consulta. El registro de grupos, actividades y cierre lo realizan docentes y encargados.</p>}
@@ -208,8 +213,8 @@ export default function SessionDetail() {
                 <option value="">Kit...</option>
                 {kits.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </select>
-              {unidadesLibres.length > 0 && (
-                <select value={u.kitUnitId} onChange={(e) => setU({ ...u, kitUnitId: e.target.value })}>
+              {u.itemId && (
+                <select value={u.kitUnitId} onChange={(e) => setU({ ...u, kitUnitId: e.target.value })} required>
                   <option value="">Unidad física...</option>
                   {unidadesLibres.map((x) => <option key={x.id} value={x.id}>{x.code}</option>)}
                 </select>
@@ -217,11 +222,14 @@ export default function SessionDetail() {
               <input placeholder="Notas (opcional)" value={u.notes} onChange={(e) => setU({ ...u, notes: e.target.value })} />
               <button disabled={s.groups.length === 0}>Registrar</button>
             </div>
+            {u.itemId && unidadesLibres.length === 0 && (
+              <p className="hint">No hay unidades disponibles de este kit. Créalas en la ficha del kit o devuelve las prestadas.</p>
+            )}
             {units.length > unidadesLibres.length && (
               <p className="hint">Hay kits prestados que no aparecen en la lista de unidades disponibles.</p>
             )}
             {kits.length === 0 && <p className="hint">Aún no hay kits en el inventario.</p>}
-            <p className="hint">Si el grupo gastó piezas de un kit, ábrelo en la tarjeta del grupo (“Piezas del kit”) y márcalas ahí.</p>
+            <p className="hint">Si el grupo gastó piezas de un kit, ábrelo en la tarjeta del grupo («Piezas del kit») y márcolas ahí.</p>
           </form>
         </>
       )}

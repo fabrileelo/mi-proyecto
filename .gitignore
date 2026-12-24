@@ -10,3 +10,6 @@ build/
 .claude/
 .cursor/
 .devin/
+
+__pycache__/
+*.pyc

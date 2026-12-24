@@ -716,3 +716,23 @@ tr.stock-out td { background: #ffe8ed; color: #9f1239; }
 @media (max-width: 350px) {
   .dash-stats { grid-template-columns: 1fr; }
 }
+
+/* ---------- Verificación por foto ---------- */
+.verify-preview { margin-top: 12px; }
+.verify-image-wrap {
+  position: relative; display: inline-block; max-width: 100%;
+  border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #0f172a;
+}
+.verify-image-wrap img { display: block; max-width: 100%; height: auto; max-height: 70vh; }
+.verify-box {
+  position: absolute; border: 2px solid #22c55e; box-shadow: 0 0 0 1px rgba(0,0,0,.35);
+  border-radius: 4px; pointer-events: none;
+}
+.verify-box span {
+  position: absolute; left: -2px; top: -22px; background: #22c55e; color: #052e16;
+  font-size: 11px; font-weight: 800; padding: 2px 6px; border-radius: 4px 4px 4px 0;
+  white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+}
+.okcard { border-left: 6px solid var(--green); }
+.warncard { border-left: 6px solid #f59e0b; }
+.okmsg { color: #166534; background: #ecfdf5; padding: 10px 12px; border-radius: 10px; }

@@ -128,7 +128,7 @@ export default function Items() {
           <h2>➕ Agregar al inventario</h2>
           <div className="row">
             <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
-              <option value="SIMPLE">Producto (telefono,tables,impresora 3d)</option>
+              <option value="SIMPLE">Producto (teléfonos, tablets, impresoras 3D)</option>
               <option value="KIT">Kit (lleva piezas dentro)</option>
             </select>
             <input placeholder="Nombre" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
